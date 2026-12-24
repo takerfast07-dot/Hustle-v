@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>HustleGram v9 Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#06090f; --panel:rgba(15,21,32,0.88); --surface:rgba(24,33,48,0.92); --surface-2:rgba(36,48,68,0.96);
+    --line:rgba(148,163,184,0.16); --fg:#f8fafc; --muted:#94a3b8; --accent:#3b82f6; --accent-2:#38bdf8;
+    --green:#10b981; --red:#f43f5e; --amber:#f59e0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{
+    height:100%;margin:0;color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;font-size:14px;
+    background:
+      radial-gradient(900px 520px at 12% -10%, rgba(56,189,248,0.14), transparent 60%),
+      radial-gradient(800px 480px at 90% 10%, rgba(99,102,241,0.14), transparent 60%),
+      #06090f;
+  }
+  .app{display:flex;flex-direction:column;min-height:100vh;max-width:1160px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line);background:rgba(6,9,15,0.72)}
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(10,15,25,0.92);backdrop-filter:blur(18px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15.5px}
+  .logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#38bdf8,#3b82f6,#6366f1);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12.5px}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap;background:rgba(15,23,42,0.85);padding:3px;border-radius:12px;border:1px solid var(--line)}
+  .tab{border:0;background:transparent;color:var(--muted);padding:7px 12px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12.5px}
+  .tab.active{background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff}
+  .body{padding:16px;display:flex;flex-direction:column;gap:14px}
+  .panel{display:none;flex-direction:column;gap:14px}
+  .panel.active{display:flex}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,0.28)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .stat{background:rgba(6,9,15,0.68);border:1px solid var(--line);border-radius:13px;padding:12px}
+  .stat .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;font-weight:700}
+  .stat .val{font-size:22px;font-weight:800;color:var(--accent-2);margin-top:4px}
+  .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:700}
+  .field input,.field textarea,.field select{background:rgba(6,9,15,0.75);border:1px solid var(--line);color:var(--fg);padding:9px 12px;border-radius:10px;font-family:inherit;font-size:13.5px}
+  .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 11px;border-radius:9px;font-weight:600;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+  .btn.primary{background:linear-gradient(135deg,#3b82f6,#6366f1);border:0;color:#fff}
+  .btn.success{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.5);color:#6ee7b7}
+  .btn.danger{background:rgba(244,63,94,.16);border-color:rgba(244,63,94,.5);color:#fda4af}
+  .btn.warn{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5);color:#fcd34d}
+  .btn.sm{padding:5px 9px;font-size:11.5px}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  th{background:rgba(10,15,25,0.85);color:var(--muted);font-size:11.5px;text-transform:uppercase}
+  .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .badge.ok{background:rgba(16,185,129,.16);color:#6ee7b7}
+  .badge.bad{background:rgba(244,63,94,.16);color:#fda4af}
+  .badge.warn{background:rgba(245,158,11,.16);color:#fcd34d}
+  .av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#fff;overflow:hidden;flex-shrink:0}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .login-box{max-width:420px;margin:48px auto;width:100%}
+  .err{color:#fda4af;font-size:12.5px;min-height:18px}
+  .status{color:var(--accent-2);font-size:12.5px;min-height:18px}
+  .perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(6,9,15,0.65);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;cursor:pointer;inset:0;background:var(--surface-2);border-radius:999px;transition:.18s}
+  .slider:before{content:"";position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.18s}
+  .switch input:checked + .slider{background:#10b981}
+  .switch input:checked + .slider:before{transform:translateX(20px)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo">HG</div> HustleGram Admin <span style="font-size:11px;color:var(--accent-2)">v9</span></div>
+    <div id="adminNav" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="tabs">
+        <button class="tab active" id="tabOverview" onclick="switchTab('overview')">Overview</button>
+        <button class="tab" id="tabUsers" onclick="switchTab('users')">Users</button>
+        <button class="tab" id="tabModeration" onclick="switchTab('moderation')">Moderation</button>
+        <button class="tab" id="tabPins" onclick="switchTab('pins')">Pins &amp; Controls</button>
+        <button class="tab" id="tabAudit" onclick="switchTab('audit')">Audit Logs</button>
+      </div>
+      <button class="btn sm" onclick="refreshAll()">Refresh</button>
+      <button class="btn danger sm" onclick="adminSignOut()">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <form class="card login-box" id="adminLoginBox" onsubmit="handleAdminLogin(event)">
+      <h3 style="margin:0">Admin Console Sign In</h3>
+      <div class="field"><label>Admin Handle</label><input id="admHandle" placeholder="admin" required /></div>
+      <div class="field"><label>Password</label><input id="admPassword" type="password" required /></div>
+      <button class="btn primary" type="submit">Sign In as Admin</button>
+      <div class="err" id="admErr"></div>
+    </form>
+
+    <!-- OVERVIEW -->
+    <section class="panel" id="panel-overview">
+      <div class="stats">
+        <div class="stat"><div class="lbl">Total Users</div><div class="val" id="stUsers">0</div></div>
+        <div class="stat"><div class="lbl">Verified</div><div class="val" id="stVerified">0</div></div>
+        <div class="stat"><div class="lbl">Banned / Muted</div><div class="val" id="stRestricted">0</div></div>
+        <div class="stat"><div class="lbl">Chat Messages</div><div class="val" id="stMsgs">0</div></div>
+        <div class="stat"><div class="lbl">Feed Posts</div><div class="val" id="stFeed">0</div></div>
+        <div class="stat"><div class="lbl">Market Items</div><div class="val" id="stMarket">0</div></div>
+      </div>
+      <div class="card">
+        <b>Quick Broadcast Notice (Syncs to v9 Realtime)</b>
+        <div class="grid-2">
+          <div class="field"><label>Headline</label><input id="quickTitle" placeholder="Announcement..." /></div>
+          <div class="field"><label>Pinned Banner Text</label><input id="quickPin" placeholder="Pinned notice..." /></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" onclick="publishQuickPin()">Update Pin &amp; Broadcast</button>
+          <button class="btn success" onclick="publishQuickFeed()">Post Feed Announcement</button>
+        </div>
+        <div class="status" id="quickStatus"></div>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    <section class="panel" id="panel-users">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <b>User Directory &amp; Verification</b>
+          <input id="userSearch" placeholder="Search @handle or name..." oninput="renderUsers()" style="max-width:260px;background:rgba(6,9,15,0.75);border:1px solid var(--line);color:var(--fg);padding:7px 11px;border-radius:9px" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Handle</th><th>Status</th><th>Flags</th><th>Actions</th></tr></thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODERATION -->
+    <section class="panel" id="panel-moderation">
+      <div class="card">
+        <b>Recent Chat Messages</b>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Author</th><th>Kind</th><th>Content</th><th>Actions</th></tr></thead>
+            <tbody id="msgsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <b>Feed Posts</b>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Author</th><th>Title</th><th>Actions</th></tr></thead>
+            <tbody id="feedTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <b>Marketplace Listings</b>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Seller</th><th>Item</th><th>Price</th><th>Actions</th></tr></thead>
+            <tbody id="marketTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PINS & CONTROLS -->
+    <section class="panel" id="panel-pins">
+      <div class="card">
+        <b>Room Controls &amp; Multi-Pin Sync</b>
+        <div class="perm-row">
+          <div><b>Lock Group Chat</b><div style="font-size:12px;color:var(--muted)">Only admins can post when enabled</div></div>
+          <label class="switch"><input type="checkbox" id="swLockChat" onchange="saveSettings()"><span class="slider"></span></label>
+        </div>
+        <div class="perm-row">
+          <div><b>Marketplace Enabled</b><div style="font-size:12px;color:var(--muted)">Show or hide the Market tab in v9</div></div>
+          <label class="switch"><input type="checkbox" id="swMarket" onchange="saveSettings()"><span class="slider"></span></label>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Slow Mode (seconds)</label><input type="number" id="inpSlowMode" min="0" max="120" value="0" /></div>
+          <div class="field"><label>Primary Pinned Notice</label><input id="inpPinNotice" placeholder="Welcome to HustleGram!" /></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" onclick="saveSettings()">Save Settings</button>
+          <button class="btn success" onclick="addMultiPin()">Add to v9 Pin Queue</button>
+        </div>
+        <div class="status" id="settingsStatus"></div>
+        <div id="pinsQueueList" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </section>
+
+    <!-- AUDIT LOGS -->
+    <section class="panel" id="panel-audit">
+      <div class="card">
+        <b>Audit Logs</b>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+            <tbody id="auditTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://ifvctospqpqkykgebfca.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_NCQ2_qCG298XNb3SYYWACQ_hjkKvby0';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const CHANNEL_NAME = 'hg-realtime-v9';
+  const ADMIN_SESSION_KEY = 'hg_admin_session_v9';
+  const PINS_KEY = 'hg_multi_pins_v1';
+
+  let adminUser = null;
+  let users = [], messages = [], feed = [], market = [], audit = [];
+  let settings = { is_locked:false, pinned_notice:'Welcome to HustleGram!', slow_mode_sec:0, marketplace_enabled:true };
+  let pinsQueue = [];
+
+  const chan = sb.channel(CHANNEL_NAME, { config:{ broadcast:{ self:false } } }).subscribe();
+
+  function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+  function initials(n){return (n||'HG').split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();}
+  function cleanHandle(h){return String(h||'').trim().replace(/^@+/,'').toLowerCase();}
+  async function hashPassword(password, salt){
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((salt||'') + ':' + password));
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function switchTab(t){
+    ['overview','users','moderation','pins','audit'].forEach(k=>{
+      document.getElementById('tab'+k[0].toUpperCase()+k.slice(1))?.classList.toggle('active', k===t);
+      document.getElementById('panel-'+k)?.classList.toggle('active', k===t);
+    });
+  }
+
+  async function handleAdminLogin(e){
+    e.preventDefault();
+    const errEl = document.getElementById('admErr'); errEl.textContent = '';
+    const handle = cleanHandle(document.getElementById('admHandle').value);
+    const pw = document.getElementById('admPassword').value;
+    const { data: u, error } = await sb.from('hg_users').select('*').eq('handle', handle).maybeSingle();
+    if (error || !u){ errEl.textContent = 'Admin account not found.'; return; }
+    if (!u.is_admin){ errEl.textContent = 'This account does not have admin privileges.'; return; }
+    const attempt = await hashPassword(pw, u.password_salt || '');
+    if (u.password_hash && attempt !== u.password_hash){ errEl.textContent = 'Incorrect password.'; return; }
+    adminUser = u;
+    try { localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ id:u.id, handle:u.handle })); } catch {}
+    bootAdmin();
+  }
+
+  function adminSignOut(){
+    adminUser = null;
+    try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
+    document.getElementById('adminNav').style.display = 'none';
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('adminLoginBox').style.display = 'flex';
+  }
+
+  async function bootAdmin(){
+    document.getElementById('adminLoginBox').style.display = 'none';
+    document.getElementById('adminNav').style.display = 'flex';
+    switchTab('overview');
+    await refreshAll();
+  }
+
+  async function refreshAll(){
+    const [uRes, mRes, fRes, mpRes, sRes, aRes] = await Promise.allSettled([
+      sb.from('hg_users').select('*').order('created_at',{ ascending:false }).limit(200),
+      sb.from('hg_messages').select('*').order('created_at',{ ascending:false }).limit(100),
+      sb.from('hg_activities').select('*').order('created_at',{ ascending:false }).limit(80),
+      sb.from('hg_marketplace').select('*').order('created_at',{ ascending:false }).limit(80),
+      sb.from('hg_settings').select('*').eq('id',1).maybeSingle(),
+      sb.from('hg_audit_logs').select('*').order('created_at',{ ascending:false }).limit(80)
+    ]);
+    if (uRes.status==='fulfilled' && uRes.value.data) users = uRes.value.data;
+    if (mRes.status==='fulfilled' && mRes.value.data) messages = mRes.value.data;
+    if (fRes.status==='fulfilled' && fRes.value.data) feed = fRes.value.data;
+    if (mpRes.status==='fulfilled' && mpRes.value.data) market = mpRes.value.data;
+    if (sRes.status==='fulfilled' && sRes.value.data) settings = { ...settings, ...sRes.value.data };
+    if (aRes.status==='fulfilled' && aRes.value.data) audit = aRes.value.data;
+
+    try { pinsQueue = JSON.parse(localStorage.getItem(PINS_KEY) || '[]'); } catch { pinsQueue = []; }
+    if (!pinsQueue.length && settings.pinned_notice) pinsQueue = [{ id:'pin-0', text:settings.pinned_notice, msgId:null }];
+
+    renderStats(); renderUsers(); renderModeration(); renderPinsForm(); renderAudit();
+  }
+
+  function renderStats(){
+    document.getElementById('stUsers').textContent = users.length;
+    document.getElementById('stVerified').textContent = users.filter(u=>u.is_verified).length;
+    document.getElementById('stRestricted').textContent = users.filter(u=>u.is_banned || u.is_muted).length;
+    document.getElementById('stMsgs').textContent = messages.length;
+    document.getElementById('stFeed').textContent = feed.length;
+    document.getElementById('stMarket').textContent = market.length;
+  }
+
+  function renderUsers(){
+    const q = cleanHandle(document.getElementById('userSearch')?.value || '');
+    const list = users.filter(u => !q || cleanHandle(u.handle).includes(q) || String(u.display_name||'').toLowerCase().includes(q));
+    document.getElementById('usersTbody').innerHTML = list.map(u=>`
+      <tr>
+        <td><div style="display:flex;align-items:center;gap:8px"><span class="av" style="background:${esc(u.avatar_color||'#2b5278')}">${u.avatar_url?`<img src="${esc(u.avatar_url)}" />`:esc(initials(u.display_name||u.handle))}</span><b>${esc(u.display_name||'Member')}</b></div></td>
+        <td>@${esc(u.handle)}</td>
+        <td>
+          ${u.is_admin?'<span class="badge ok">Admin</span> ':''}
+          ${u.is_verified?'<span class="badge ok">Verified</span> ':''}
+          ${u.is_banned?'<span class="badge bad">Banned</span> ':''}
+          ${u.is_muted?'<span class="badge warn">Muted</span>':''}
+        </td>
+        <td style="font-size:11.5px;color:var(--muted)">${esc(u.location||'—')}</td>
+        <td style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn sm success" onclick="toggleFlag('${esc(u.id)}','${esc(u.handle)}','is_verified',${!u.is_verified})">${u.is_verified?'Unverify':'Verify'}</button>
+          <button class="btn sm warn" onclick="toggleFlag('${esc(u.id)}','${esc(u.handle)}','is_muted',${!u.is_muted})">${u.is_muted?'Unmute':'Mute'}</button>
+          <button class="btn sm danger" onclick="toggleFlag('${esc(u.id)}','${esc(u.handle)}','is_banned',${!u.is_banned})">${u.is_banned?'Unban':'Ban'}</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function toggleFlag(id, handle, col, val){
+    const { error } = await sb.from('hg_users').update({ [col]: val }).eq('id', id);
+    if (error){ alert(error.message); return; }
+    sb.from('hg_audit_logs').insert({ action: col.toUpperCase(), target:'@'+handle, detail:'Set '+col+'='+val+' by @'+(adminUser?.handle||'admin') }).then(()=>{});
+    await refreshAll();
+  }
+
+  function renderModeration(){
+    document.getElementById('msgsTbody').innerHTML = messages.slice(0,30).map(m=>`
+      <tr>
+        <td>@${esc(m.handle||'member')}</td>
+        <td>${esc(m.kind||'chat')}</td>
+        <td style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(String(m.content||'').split('::HGMETA::')[0] || m.file_name || '[Media]')}</td>
+        <td><button class="btn sm danger" onclick="deleteMsg('${esc(m.id)}')">Delete</button></td>
+      </tr>
+    `).join('');
+    document.getElementById('feedTbody').innerHTML = feed.slice(0,25).map(f=>`
+      <tr>
+        <td>@${esc(f.author_handle||'member')}</td>
+        <td>${esc(f.title||'Update')}</td>
+        <td><button class="btn sm danger" onclick="deleteFeed('${esc(f.id)}')">Delete</button></td>
+      </tr>
+    `).join('');
+    document.getElementById('marketTbody').innerHTML = market.slice(0,25).map(it=>`
+      <tr>
+        <td>@${esc(it.seller_handle||'member')}</td>
+        <td>${esc(it.title||'Item')}</td>
+        <td>${esc(it.price||'')}</td>
+        <td><button class="btn sm danger" onclick="deleteMarket('${esc(it.id)}')">Delete</button></td>
+      </tr>
+    `).join('');
+  }
+
+  async function deleteMsg(id){
+    chan.send({ type:'broadcast', event:'msg_delete', payload:{ id } });
+    await sb.from('hg_messages').delete().eq('id',id);
+    await refreshAll();
+  }
+  async function deleteFeed(id){
+    chan.send({ type:'broadcast', event:'feed_delete', payload:{ id } });
+    await sb.from('hg_activities').delete().eq('id',id);
+    await refreshAll();
+  }
+  async function deleteMarket(id){
+    await sb.from('hg_marketplace').delete().eq('id',id);
+    await refreshAll();
+  }
+
+  function renderPinsForm(){
+    document.getElementById('swLockChat').checked = !!settings.is_locked;
+    document.getElementById('swMarket').checked = settings.marketplace_enabled !== false;
+    document.getElementById('inpSlowMode').value = settings.slow_mode_sec || 0;
+    document.getElementById('inpPinNotice').value = settings.pinned_notice || '';
+    document.getElementById('pinsQueueList').innerHTML = pinsQueue.map((p,i)=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(6,9,15,0.65);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12.5px">
+        <span>#${i+1}: ${esc(p.text||'')}</span>
+        <button class="btn sm danger" onclick="removePin(${i})">Remove</button>
+      </div>
+    `).join('');
+  }
+
+  async function saveSettings(){
+    const is_locked = document.getElementById('swLockChat').checked;
+    const marketplace_enabled = document.getElementById('swMarket').checked;
+    const slow_mode_sec = Math.max(0, parseInt(document.getElementById('inpSlowMode').value||'0',10) || 0);
+    const pinned_notice = (document.getElementById('inpPinNotice').value || 'Welcome to HustleGram!').trim();
+    settings = { ...settings, is_locked, marketplace_enabled, slow_mode_sec, pinned_notice };
+    await sb.from('hg_settings').update({ is_locked, marketplace_enabled, slow_mode_sec, pinned_notice }).eq('id',1);
+    chan.send({ type:'broadcast', event:'pin_update', payload:{ notice: pinned_notice, pins: pinsQueue } });
+    document.getElementById('settingsStatus').textContent = 'Settings saved & synced to v9!';
+  }
+
+  function addMultiPin(){
+    const txt = (document.getElementById('inpPinNotice').value || '').trim();
+    if (!txt) return;
+    pinsQueue.unshift({ id:'pin-'+Date.now(), text:txt.slice(0,120), msgId:null });
+    pinsQueue = pinsQueue.slice(0,20);
+    try { localStorage.setItem(PINS_KEY, JSON.stringify(pinsQueue)); } catch {}
+    chan.send({ type:'broadcast', event:'pin_update', payload:{ notice:txt, pins:pinsQueue } });
+    renderPinsForm();
+  }
+  function removePin(idx){
+    pinsQueue.splice(idx,1);
+    try { localStorage.setItem(PINS_KEY, JSON.stringify(pinsQueue)); } catch {}
+    chan.send({ type:'broadcast', event:'pin_update', payload:{ notice: pinsQueue[0]?.text || settings.pinned_notice, pins:pinsQueue } });
+    renderPinsForm();
+  }
+
+  async function publishQuickPin(){
+    const notice = (document.getElementById('quickPin').value || document.getElementById('quickTitle').value || '').trim();
+    if (!notice) return;
+    document.getElementById('inpPinNotice').value = notice;
+    await saveSettings();
+    document.getElementById('quickStatus').textContent = 'Pinned banner broadcast!';
+  }
+  async function publishQuickFeed(){
+    if (!adminUser) return;
+    const title = (document.getElementById('quickTitle').value || 'Announcement').trim();
+    const body = (document.getElementById('quickPin').value || title).trim();
+    const { data, error } = await sb.from('hg_activities').insert({ title, body, author_name:adminUser.display_name||'Admin', author_handle:adminUser.handle }).select().single();
+    if (error){ document.getElementById('quickStatus').textContent = error.message; return; }
+    chan.send({ type:'broadcast', event:'feed_fast', payload:data });
+    document.getElementById('quickStatus').textContent = 'Announcement published to Feed!';
+    await refreshAll();
+  }
+
+  function renderAudit(){
+    document.getElementById('auditTbody').innerHTML = audit.map(a=>`
+      <tr>
+        <td style="white-space:nowrap;color:var(--muted)">${new Date(a.created_at||Date.now()).toLocaleString()}</td>
+        <td><span class="badge warn">${esc(a.action||'LOG')}</span></td>
+        <td>${esc(a.target||'')}</td>
+        <td>${esc(a.detail||'')}</td>
+      </tr>
+    `).join('');
+  }
+
+  (async function initAdmin(){
+    try {
+      const raw = localStorage.getItem(ADMIN_SESSION_KEY);
+      if (raw){
+        const s = JSON.parse(raw);
+        if (s?.id){
+          const { data: u } = await sb.from('hg_users').select('*').eq('id', s.id).maybeSingle();
+          if (u && u.is_admin){ adminUser = u; await bootAdmin(); return; }
+        }
+      }
+    } catch {}
+    document.getElementById('adminLoginBox').style.display = 'flex';
+  })();
+</script>
+</body>
+</html>
